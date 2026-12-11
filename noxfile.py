@@ -219,12 +219,20 @@ def _testing_requirements(
         if req == "pyarrow" or req.startswith("pyarrow "):
             req = "pyarrow >= 13"
         if req.startswith("pyspark"):
-            # pyspark 4.2.0 leaks "Worker Monitor" python worker threads
-            # (regression of SPARK-35009), exhausting the macOS CI runner's
-            # per-process thread limit and crashing the JVM with
-            # "OutOfMemoryError: unable to create native thread". Pin until
-            # fixed upstream.
-            req = "pyspark[connect] >= 3.2.0, < 4.2"
+            # Experimental override for investigating issue #2509.
+            pyspark_version = os.environ.get(
+                "PANDERA_TEST_PYSPARK_VERSION"
+            )
+            if pyspark_version:
+                req = f"pyspark[connect]=={pyspark_version}"
+                print(f"Testing PySpark version: {pyspark_version}")
+            else:
+                # pyspark 4.2.0 leaks "Worker Monitor" python worker threads
+                # (regression of SPARK-35009), exhausting the macOS CI runner's
+                # per-process thread limit and crashing the JVM with
+                # "OutOfMemoryError: unable to create native thread". Pin until
+                # fixed upstream.
+                req = "pyspark[connect] >= 3.2.0, < 4.2"
         if req == "ibis-framework" or req.startswith("ibis-framework "):
             req = "ibis-framework[duckdb] >= 11.0.0"
         if _is_polars_req(req):

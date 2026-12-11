@@ -1,0 +1,66 @@
+name: Investigate PySpark thread leak (#2509)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - investigate/2509-pyspark-thread-leak
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        pyspark: ['4.1.4', '4.2.0', '4.2.1', '4.3.0']
+    env:
+      PANDERA_TEST_PYSPARK_VERSION: ${{ matrix.pyspark }}
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Record environment
+        run: |
+          mkdir -p diagnostics
+          {
+            git rev-parse HEAD
+            sw_vers
+            uname -m
+            java -version
+            python --version
+            echo "Requested PySpark: $PANDERA_TEST_PYSPARK_VERSION"
+          } > diagnostics/environment.txt 2>&1
+          cat diagnostics/environment.txt
+          test "$(uname -m)" = arm64
+      - name: Install test tools
+        run: python -m pip install 'uv<0.7.0' nox
+      - name: Run native PySpark suite with diagnostics
+        run: |
+          python scripts/pyspark_diagnostics/thread_monitor.py --output diagnostics --interval 15 &
+          monitor_pid=$!
+          trap 'kill -TERM "$monitor_pid" 2>/dev/null || true; wait "$monitor_pid" || true' EXIT
+          set +e
+          nox -v -db uv --non-interactive --session "tests-3.11(extra='pyspark', pandas='2.3.3', pydantic=None, polars=None)" 2>&1 | tee diagnostics/nox.log
+          result=${PIPESTATUS[0]}
+          set -e
+          echo "$result" > diagnostics/nox-exit-code.txt
+          exit "$result"
+      - name: Upload diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pyspark-${{ matrix.pyspark }}-diagnostics
+          path: diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
