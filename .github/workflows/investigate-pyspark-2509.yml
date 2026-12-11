@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - investigate/2509-pyspark-thread-leak
+      - investigate/2509-spark-thread-caps
 permissions:
   contents: read
 jobs:
