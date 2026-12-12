@@ -18,6 +18,7 @@ jobs:
     env:
       PANDERA_TEST_PYSPARK_VERSION: ${{ matrix.pyspark }}
       PYTHONUTF8: '1'
+      UV_CONSTRAINT: ${{ github.workspace }}/scripts/pyspark_diagnostics/constraints-spark35.txt
     defaults:
       run:
         shell: bash
