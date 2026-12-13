@@ -16,7 +16,6 @@ jobs:
 
     env:
       CI: "true"
-      UV_CONSTRAINT: ${{ runner.temp }}/spark-constraints.txt
 
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +49,8 @@ jobs:
 
       - name: Install tools and constrain PySpark
         run: |
+          export UV_CONSTRAINT="$RUNNER_TEMP/spark-constraints.txt"
+          printf 'UV_CONSTRAINT=%s\n' "$UV_CONSTRAINT" >> "$GITHUB_ENV"
           printf 'pyspark==4.2.0\n' > "$UV_CONSTRAINT"
           python -m pip install 'uv<0.7.0' nox
           uv --version
