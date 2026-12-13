@@ -1,0 +1,73 @@
+name: Reproduce Historical PySpark 2509
+
+on:
+  push:
+    branches:
+      - investigate/2509-historical-macos
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    env:
+      CI: "true"
+      UV_CONSTRAINT: ${{ runner.temp }}/spark-constraints.txt
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Record environment
+        run: |
+          mkdir -p diagnostics
+          {
+            git log -2 --oneline
+            sw_vers
+            uname -a
+            java -version
+            python --version
+            sysctl hw.memsize
+            sysctl hw.ncpu
+            ulimit -a
+            echo "ImageOS=$ImageOS"
+            echo "ImageVersion=$ImageVersion"
+          } 2>&1 | tee diagnostics/environment.txt
+
+          test "$(uname -m)" = "arm64"
+
+      - name: Install tools and constrain PySpark
+        run: |
+          printf 'pyspark==4.2.0\n' > "$UV_CONSTRAINT"
+          python -m pip install 'uv<0.7.0' nox
+          uv --version
+          nox --version
+          cat "$UV_CONSTRAINT"
+
+      - name: Run historical test session
+        shell: bash
+        run: |
+          set -o pipefail
+
+          nox -v -db uv --non-interactive \
+            --session "tests-3.11(extra='pyspark', pandas='2.3.3', pydantic=None, polars=None)" \
+            2>&1 | tee diagnostics/nox.log
+
+      - name: Upload reproduction logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-pyspark-4.2.0-macos
+          path: diagnostics/
