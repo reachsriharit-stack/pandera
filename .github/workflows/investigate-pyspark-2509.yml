@@ -14,11 +14,11 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        pyspark: ['3.5.10']
+        pyspark: ['4.2.0', '4.2.1']
+        trial: [1, 2, 3]
     env:
       PANDERA_TEST_PYSPARK_VERSION: ${{ matrix.pyspark }}
       PYTHONUTF8: '1'
-      UV_CONSTRAINT: ${{ github.workspace }}/scripts/pyspark_diagnostics/constraints-spark35.txt
     defaults:
       run:
         shell: bash
@@ -41,6 +41,7 @@ jobs:
             java -version
             python --version
             echo "Requested PySpark: $PANDERA_TEST_PYSPARK_VERSION"
+            echo "Trial: ${{ matrix.trial }}"
           } > diagnostics/environment.txt 2>&1
           cat diagnostics/environment.txt
           test "$(uname -m)" = arm64
@@ -61,7 +62,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pyspark-${{ matrix.pyspark }}-diagnostics
+          name: pyspark-${{ matrix.pyspark }}-trial-${{ matrix.trial }}-diagnostics
           path: diagnostics/
           if-no-files-found: warn
           retention-days: 14
